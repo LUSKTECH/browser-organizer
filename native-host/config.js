@@ -1,6 +1,6 @@
 import os from 'node:os';
 
-const DEFAULT_TIMEOUT = 120000;
+export const DEFAULT_TIMEOUT = 120000;
 const MAX_TIMEOUT = 300000;
 const MIN_TIMEOUT = 1000;
 

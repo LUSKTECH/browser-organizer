@@ -10,6 +10,7 @@ import { redactUrl, isPrivateHost } from './url-utils.js';
 import { withLock } from './mutex.js';
 import { planRuleGroups, firstMatch } from './rules.js';
 import { getRules } from './storage.js';
+import { aiFailureHint, aiFailureText } from './ai-errors.js';
 import { applyWhitelist, applyFolderProtection, isProtectedHost, folderGuard } from './protections.js';
 
 // High-impact/destructive actions are never auto-applied — they always wait for
@@ -138,7 +139,7 @@ export async function buildPlan(deps) {
         const r = await nativeClient.request({ type: 'organize', task: 'group', adapter, payload: { tabs: projectTabsForHost(ungrouped), rules } });
         items.push(...mapGroupResult(r.groups, byId));
       }
-    } catch (e) { console.warn('[organizer] grouping phase failed:', e); onWarning('Grouping tabs failed. See the service-worker console for details.'); } // keep other results
+    } catch (e) { console.warn('[organizer] grouping phase failed:', e); onWarning(aiFailureText('Grouping tabs', e, adapter)); } // keep other results
   }
 
   step('Finding forgotten tabs');
@@ -151,7 +152,7 @@ export async function buildPlan(deps) {
         const r = await nativeClient.request({ type: 'organize', task: 'stale', adapter, payload: { tabs: projectTabsForHost(stale), thresholdDays: settings.staleTabDays, rules } });
         items.push(...mapStaleResult(r.stale, byId, candidateIds));
       }
-    } catch (e) { console.warn('[organizer] stale-tabs phase failed:', e); onWarning('Finding forgotten tabs failed. See the service-worker console for details.'); }
+    } catch (e) { console.warn('[organizer] stale-tabs phase failed:', e); onWarning(aiFailureText('Finding forgotten tabs', e, adapter)); }
   }
 
   step('Finding tabs to bookmark');
@@ -160,7 +161,7 @@ export async function buildPlan(deps) {
     try {
       const r = await nativeClient.request({ type: 'organize', task: 'important', adapter, payload: { tabs: projectTabsForHost(tabs), rules } });
       items.push(...mapImportantResult(r.important, byId));
-    } catch (e) { console.warn('[organizer] important-bookmarks phase failed:', e); onWarning('Finding tabs to bookmark failed. See the service-worker console for details.'); }
+    } catch (e) { console.warn('[organizer] important-bookmarks phase failed:', e); onWarning(aiFailureText('Finding tabs to bookmark', e, adapter)); }
   }
 
   step('Cleaning bookmarks');
@@ -243,7 +244,7 @@ export async function buildPlan(deps) {
       // out-of-date-host case is caught proactively by the health banner's
       // MIN_HOST_VERSION check (see viewmodel.healthMessage), so this is just
       // the generic runtime-failure path.
-      onWarning('Sorting bookmarks failed (it may have timed out on a large collection). See the service-worker console for details, and try again with fewer bookmarks.');
+      onWarning(aiFailureText('Sorting bookmarks', e, adapter));
     }
   }
 
@@ -283,7 +284,14 @@ export async function runCommand(instruction, deps) {
   const byId = indexById(tabs);
   const candidateIds = new Set(tabs.map((t) => t.tabId));
   const rules = decisionRules(settings.decisions || {}, settings.whitelist || []).keep.join('; ');
-  const r = await nativeClient.request({ type: 'command', adapter, payload: { instruction, tabs: projectTabsForHost(tabs), rules } });
+  let r;
+  try {
+    r = await nativeClient.request({ type: 'command', adapter, payload: { instruction, tabs: projectTabsForHost(tabs), rules } });
+  } catch (e) {
+    console.warn('[organizer] command failed:', e);
+    const hint = aiFailureHint(e, adapter);
+    throw hint ? new Error(hint, { cause: e }) : e;
+  }
   const items = [
     ...mapGroupResult(r.groups, byId),
     ...mapStaleResult(r.close, byId, candidateIds),
