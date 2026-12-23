@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.3.1 — Unreleased
+**Faster Antigravity and clearer AI errors.** Update the host to 0.3.1 too: it carries the Antigravity fix.
+
 - **Antigravity no longer times out on ordinary tab counts.** The helper now asks `agy` for low reasoning effort, which is plenty for sorting tabs; its default could take longer than the two-minute limit. Your own `--model` still wins, and `--effort` is now accepted under Settings → Advanced → Extra CLI flags. Needs the updated helper.
 - **AI failures say what went wrong.** A timeout, a used-up quota (with the reset time when the CLI gives one), a missing sign-in, too many tabs for one request or a CLI that won't start now show a plain message in the panel instead of pointing to the service-worker console.
 
