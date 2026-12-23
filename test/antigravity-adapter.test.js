@@ -88,6 +88,21 @@ test('retries once without --effort when agy rejects the flag', async () => {
   }
 });
 
+test('the retry only gets the time that is left', async () => {
+  // Rejected after 60ms of a 100ms budget; the retry needs 80ms, so it must time out.
+  const { runs, spawnFn } = recordRuns((args) => (args.includes('--effort')
+    ? { stderr: 'flags provided but not defined: -effort', code: 1, delay: 60 }
+    : { stdout: 'late', delay: 80 }));
+  await assert.rejects(() => antigravityAdapter.run('PROMPT', { spawnFn, timeoutMs: 100 }), /timed out/);
+  assert.equal(runs.length, 2);
+});
+
+test('does not retry a runtime failure that merely mentions effort', async () => {
+  const { runs, spawnFn } = recordRuns(() => ({ stderr: 'error: server overloaded while running with effort low', code: 3 }));
+  await assert.rejects(() => antigravityAdapter.run('PROMPT', { spawnFn }), /overloaded/);
+  assert.equal(runs.length, 1);
+});
+
 test('does not retry other failures (quota, timeout)', async () => {
   const quota = recordRuns(() => ({ stderr: 'Individual quota reached.', code: 3 }));
   await assert.rejects(() => antigravityAdapter.run('PROMPT', { spawnFn: quota.spawnFn }), /quota/);

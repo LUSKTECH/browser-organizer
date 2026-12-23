@@ -13,7 +13,7 @@
 // ANTIGRAVITY_API_KEY — never an inline key.
 
 import { makeCliAdapter } from './cli-adapter.js';
-import { extraArgs } from '../config.js';
+import { extraArgs, DEFAULT_TIMEOUT } from '../config.js';
 
 const ARGS_ENV = 'BROWSER_ORGANIZER_ANTIGRAVITY_ARGS';
 
@@ -32,6 +32,7 @@ const cliAdapter = makeCliAdapter({
 // hit the timeout. Ask for low effort unless the user (or the operator's env override) chose
 // their own flags: agy rejects --effort low next to e.g. --model gemini-4-hydrogen-high.
 const LOW_EFFORT = ['--effort', 'low'];
+const FLAG_REJECTED = /^CLI exited \d+: (?:error: )?(?:flags? provided but not defined: -+effort|invalid model selection)/i;
 
 function choseOwnFlags(extra) {
   return !!process.env[ARGS_ENV] || extra.some((a) => /^--(model|effort)(=|$)/.test(a));
@@ -42,13 +43,16 @@ export const antigravityAdapter = {
   async run(prompt, opts = {}) {
     const extra = extraArgs(opts);
     if (choseOwnFlags(extra)) return cliAdapter.run(prompt, opts);
+    const budget = opts.timeoutMs ?? DEFAULT_TIMEOUT;
+    const started = Date.now();
     try {
       return await cliAdapter.run(prompt, { ...opts, cli: { ...opts.cli, extraArgs: [...extra, ...LOW_EFFORT] } });
     } catch (err) {
-      // agy before 1.1.5 has no --effort, and some models have no low setting. Both fail at once
-      // with an error naming the flag, so run again with agy's own default.
-      if (!/^CLI exited .*effort/is.test(String(err && err.message))) throw err;
-      return cliAdapter.run(prompt, opts);
+      // agy before 1.1.5 has no --effort, and some models have no low setting. agy rejects both
+      // before doing any work, so run again with its own default, in the time that is left.
+      const timeoutMs = budget - (Date.now() - started);
+      if (!FLAG_REJECTED.test(String(err && err.message)) || timeoutMs <= 0) throw err;
+      return cliAdapter.run(prompt, { ...opts, timeoutMs });
     }
   },
 };
