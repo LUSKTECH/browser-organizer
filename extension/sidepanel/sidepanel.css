@@ -536,15 +536,16 @@ kbd { font-family: var(--mono); font-size: 10px; background: var(--surface-2); b
 #resetLearning { margin: 0 12px 12px; }
 #exportSessions { margin: 0 12px 12px; }
 
-/* ---------- Disclosure sections ---------- */
-#settings, #sessions, #tabsPanel, #mutedPanel {
+/* ---------- Disclosure sections ----------
+   Every panel in the Tools section shares this look, so a new one is styled without being listed. */
+.tools > details {
   margin-top: 14px;
   border: 1px solid var(--border);
   border-radius: var(--r);
   background: var(--surface);
   overflow: hidden;
 }
-#settings > summary, #sessions > summary, #tabsPanel > summary, #mutedPanel > summary {
+.tools > details > summary {
   cursor: pointer;
   padding: 10px 12px;
   font-weight: 600;
@@ -553,8 +554,8 @@ kbd { font-family: var(--mono); font-size: 10px; background: var(--surface-2); b
   align-items: center;
   gap: 8px;
 }
-#settings > summary::-webkit-details-marker, #sessions > summary::-webkit-details-marker, #tabsPanel > summary::-webkit-details-marker, #mutedPanel > summary::-webkit-details-marker { display: none; }
-#settings > summary::before, #sessions > summary::before, #tabsPanel > summary::before, #mutedPanel > summary::before {
+.tools > details > summary::-webkit-details-marker { display: none; }
+.tools > details > summary::before {
   content: "";
   width: 6px; height: 6px; flex: none;
   border-right: 2px solid var(--text-faint);
@@ -562,7 +563,7 @@ kbd { font-family: var(--mono); font-size: 10px; background: var(--surface-2); b
   transform: rotate(-45deg);
   transition: transform var(--dur) ease;
 }
-#settings[open] > summary::before, #sessions[open] > summary::before, #tabsPanel[open] > summary::before, #mutedPanel[open] > summary::before { transform: rotate(45deg); }
+.tools > details[open] > summary::before { transform: rotate(45deg); }
 
 /* minmax(0, 1fr): without an explicit track size, the implicit auto column
    grows to fit its widest child's max-content (e.g. long unbroken text/a
@@ -570,12 +571,16 @@ kbd { font-family: var(--mono); font-size: 10px; background: var(--surface-2); b
    the panel — clipped invisibly by #settings' overflow: hidden. */
 #settingsForm { display: grid; grid-template-columns: minmax(0, 1fr); gap: 11px; padding: 4px 12px 14px; }
 #settingsForm label { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--text); }
+#settingsForm label > input[type="checkbox"] { flex: none; }
+#settingsForm select { flex: 1 1 auto; min-width: 0; max-width: 100%; text-overflow: ellipsis; }
+.rerun { display: grid; justify-items: start; gap: 6px; margin: 0; padding: 4px 12px 14px; }
 .settingsGroup {
   border: 1px solid var(--border);
   border-radius: var(--r);
   padding: 8px 10px 10px;
   margin: 0 0 4px;
   display: grid;
+  grid-template-columns: minmax(0, 1fr); /* or the widest select sets the width and rows spill out */
   gap: 8px;
   min-width: 0;
 }
@@ -602,10 +607,10 @@ kbd { font-family: var(--mono); font-size: 10px; background: var(--surface-2); b
 #settingsForm button[type="submit"] { justify-self: stretch; margin-top: 4px; }
 
 /* ---------- Sessions ---------- */
-#saveSessionForm { display: flex; gap: 6px; padding: 4px 12px 10px; }
-#saveSessionForm input { flex: 1 1 auto; }
+#saveSessionForm { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 4px 12px 10px; }
+#saveSessionForm input[type="text"] { flex: 1 1 100%; min-width: 0; }
 #sessionList { list-style: none; margin: 0; padding: 0 12px 12px; display: grid; gap: 6px; }
-#sessionList li {
+#sessionList li, #backupList li {
   display: flex; align-items: center; gap: 8px;
   font-size: 12px;
   padding: 7px 9px;
@@ -614,7 +619,7 @@ kbd { font-family: var(--mono); font-size: 10px; background: var(--surface-2); b
   border-radius: var(--r-sm);
 }
 #sessionList li span { flex: 1 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-#sessionList li button { padding: 3px 9px; font-size: 11px; }
+#sessionList li button, #backupList li button { padding: 3px 9px; font-size: 11px; }
 .sessionDeleteBtn:hover {
   color: var(--danger);
   background: var(--danger-soft);
@@ -715,20 +720,11 @@ li.nonHttp span:not(.tabTag) { color: var(--text-muted); }
   font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em;
   color: var(--text-faint); margin: 0 2px 6px; padding-top: 12px; border-top: 1px solid var(--border);
 }
-.tools > details { margin-top: 8px; }
 .toolRow { display: flex; gap: 6px; margin-top: 10px; }
 .toolRow button { flex: 1 1 auto; font-size: 12px; color: var(--text-muted); }
 
-/* Command panel — same disclosure look as the other tools */
-#commandPanel { margin-top: 8px; border: 1px solid var(--border); border-radius: var(--r); background: var(--surface); overflow: hidden; }
-#commandPanel > summary { cursor: pointer; padding: 10px 12px; font-weight: 600; list-style: none; display: flex; align-items: center; gap: 8px; }
-#commandPanel > summary::-webkit-details-marker { display: none; }
-#commandPanel > summary::before {
-  content: ""; width: 6px; height: 6px; flex: none;
-  border-right: 2px solid var(--text-faint); border-bottom: 2px solid var(--text-faint);
-  transform: rotate(-45deg); transition: transform var(--dur) ease;
-}
-#commandPanel[open] > summary::before { transform: rotate(45deg); }
+/* Command panel: first under the heading, so it sits closer */
+#commandPanel { margin-top: 8px; }
 .commandForm { display: grid; gap: 6px; padding: 2px 12px 8px; margin: 0; }
 .commandForm input { width: 100%; }
 .commandForm button { justify-self: start; }
@@ -750,8 +746,7 @@ li.nonHttp span:not(.tabTag) { color: var(--text-muted); }
 .snoozeRow select, .snoozeRow input { font-size: 11px; min-width: 0; }
 .snoozeRow button { padding: 3px 8px; font-size: 11px; }
 .snoozeRow input[hidden] { display: none; }
-#snoozedPanel { margin-top: 14px; border: 1px solid var(--border); border-radius: var(--r); background: var(--surface); overflow: hidden; }
-#snoozedPanel > summary { cursor: pointer; padding: 10px 12px; font-weight: 600; }
+#snoozedPanel > .hint { margin: 0 12px 12px; }
 #snoozedList { list-style: none; margin: 0; padding: 0 12px 4px; display: grid; gap: 4px; max-height: 40vh; overflow: auto; }
 #snoozedList li { display: flex; align-items: center; gap: 6px; font-size: 12px; }
 #snoozedList .snoozedText { flex: 1 1 auto; min-width: 0; display: grid; }
@@ -759,9 +754,15 @@ li.nonHttp span:not(.tabTag) { color: var(--text-muted); }
 #snoozedList .snoozedWhen { color: var(--text-faint); font-size: 11px; }
 #snoozedList button { padding: 3px 8px; font-size: 11px; }
 
+/* ---------- Bookmark backups ---------- */
+#backupPanel > .hint { margin: 0 12px 10px; }
+#backupNow { margin: 0 12px 12px; }
+#backupList { list-style: none; margin: 0; padding: 0 12px 12px; display: grid; gap: 6px; }
+#backupList:empty { display: none; }
+#backupList li { flex-wrap: wrap; gap: 6px; }
+#backupList li span { flex: 1 1 100%; }
+
 /* Grouping rules */
-#rulesPanel { margin-top: 14px; border: 1px solid var(--border); border-radius: var(--r); background: var(--surface); overflow: hidden; }
-#rulesPanel > summary { cursor: pointer; padding: 10px 12px; font-weight: 600; }
 #rulesPanel > .hint, #rulesPanel > .rulesActions { margin: 0 12px 8px; }
 #rulesList { list-style: none; margin: 0; padding: 0 12px 8px; display: grid; gap: 8px; }
 #rulesList .ruleRow { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 8px; border: 1px solid var(--border); border-radius: var(--r); }
