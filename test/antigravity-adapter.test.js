@@ -89,11 +89,11 @@ test('retries once without --effort when agy rejects the flag', async () => {
 });
 
 test('the retry only gets the time that is left', async () => {
-  // Rejected after 60ms of a 100ms budget; the retry needs 80ms, so it must time out.
+  // Rejected after 200ms of a 500ms budget; the retry needs 450ms, so it must time out.
   const { runs, spawnFn } = recordRuns((args) => (args.includes('--effort')
-    ? { stderr: 'flags provided but not defined: -effort', code: 1, delay: 60 }
-    : { stdout: 'late', delay: 80 }));
-  await assert.rejects(() => antigravityAdapter.run('PROMPT', { spawnFn, timeoutMs: 100 }), /timed out/);
+    ? { stderr: 'flags provided but not defined: -effort', code: 1, delay: 200 }
+    : { stdout: 'late', delay: 450 }));
+  await assert.rejects(() => antigravityAdapter.run('PROMPT', { spawnFn, timeoutMs: 500 }), /timed out/);
   assert.equal(runs.length, 2);
 });
 
