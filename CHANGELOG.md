@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.3.1 — Unreleased
+## 0.3.1 — 2026-12-23
 **Faster Antigravity, clearer AI errors and side panel layout fixes.** Update the host to 0.3.1 too: it carries the Antigravity fix.
 
 - **Antigravity no longer times out on ordinary tab counts.** The helper now asks `agy` for low reasoning effort, which is plenty for sorting tabs; its default could take longer than the two-minute limit. Your own `--model` still wins, and `--effort` is now accepted under Settings → Advanced → Extra CLI flags. Needs the updated helper.

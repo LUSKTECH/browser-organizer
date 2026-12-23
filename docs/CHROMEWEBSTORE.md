@@ -126,7 +126,7 @@ Tab titles and URLs go only to the AI backend the user chose; nothing is sent to
 ```
 
 ## Version history
-- **0.3.1** (unreleased): Plain messages when an AI request fails (timeout, usage limit, sign-in,
+- **0.3.1** (2026-12-23): Plain messages when an AI request fails (timeout, usage limit, sign-in,
   too many tabs), and low reasoning effort for the Antigravity CLI so grouping tabs no longer
   times out (needs the 0.3.1 helper). Side panel layout fixes. No new permissions.
 - **0.3.0** (2026-11-26): Grouping rules (no AI), snooze tabs (with an optional keyboard
