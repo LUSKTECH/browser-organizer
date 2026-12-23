@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+- **Antigravity no longer times out on ordinary tab counts.** The helper now asks `agy` for low reasoning effort, which is plenty for sorting tabs; its default could take longer than the two-minute limit. Your own `--model` still wins, and `--effort` is now accepted under Settings → Advanced → Extra CLI flags. Needs the updated helper.
+- **AI failures say what went wrong.** A timeout, a used-up quota (with the reset time when the CLI gives one), a missing sign-in, too many tabs for one request or a CLI that won't start now show a plain message in the panel instead of pointing to the service-worker console.
+
 ## 0.3.0 — 2026-11-26
 **Rules, snooze, backups, smarter cleanup, a floating action bar, and tighter privacy.** Update the host to 0.3.0 too: it carries the Windows install fix (PowerShell and cmd.exe pass `chrome,edge` differently).
 
