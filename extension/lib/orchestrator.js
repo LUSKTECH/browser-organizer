@@ -11,6 +11,7 @@ import { withLock } from './mutex.js';
 import { planRuleGroups, firstMatch } from './rules.js';
 import { getRules } from './storage.js';
 import { aiFailureHint, aiFailureText } from './ai-errors.js';
+import { ALL, bookmarkMatcher, buildCommandPrompt, normalizeCommandReply } from './command.js';
 import { applyWhitelist, applyFolderProtection, isProtectedHost, folderGuard } from './protections.js';
 
 // High-impact/destructive actions are never auto-applied — they always wait for
@@ -271,34 +272,52 @@ export function finalizePlan(items, settings, folders = [], rootIds = ROOT_IDS, 
   return applyIgnoreList(cleaned, s.ignore || []);
 }
 
-// Runs a free-text natural-language instruction over the current tab set and
-// maps the model's response into the same PlanItem shape as buildPlan, so it
-// goes through the exact same review/apply/undo path.
+// Runs a free-text natural-language instruction over the current tab set. Returns
+// { items, matches }: `items` are suggestions in the same shape as buildPlan (so they go through
+// the same review/apply/undo path); `matches` is the ids of tabs the user asked to see, or null
+// when the command wasn't a "list" one.
 export async function runCommand(instruction, deps) {
   const { nativeClient, chromeApi = chrome, now = Date.now(), windowId = null, settings = {} } = deps;
   const adapter = settings.adapter || 'claude';
   const activity = (await chromeApi.storage.local.get('tabActivity')).tabActivity || {};
-  const tabs = (await collectTabs(chromeApi, activity, now, windowId))
+  const allTabs = await collectTabs(chromeApi, activity, now, windowId);
+  const tabs = allTabs
     .filter((t) => settings.ignorePinnedTabs === false || !t.pinned)
     .filter((t) => !isProtectedHost(t.url, settings.whitelist || []));
   const byId = indexById(tabs);
-  const candidateIds = new Set(tabs.map((t) => t.tabId));
   const rules = decisionRules(settings.decisions || {}, settings.whitelist || []).keep.join('; ');
-  let r;
+  let reply;
   try {
-    r = await nativeClient.request({ type: 'command', adapter, payload: { instruction, tabs: projectTabsForHost(tabs), rules } });
+    const r = await nativeClient.request({ type: 'prompt', adapter, payload: { prompt: buildCommandPrompt(instruction, projectTabsForHost(tabs), rules), parse: true } });
+    reply = normalizeCommandReply(r && r.json);
   } catch (e) {
     console.warn('[organizer] command failed:', e);
     const hint = aiFailureHint(e, adapter);
     throw hint ? new Error(hint, { cause: e }) : e;
   }
+
+  // Bookmarks are matched here, never sent: the model only says which side of the check it wants.
+  const isBookmarked = Object.keys(reply.only).length
+    ? bookmarkMatcher(await collectBookmarks(chromeApi), { loose: settings.dupeIgnoreTrackingParams !== false })
+    : null;
+  const passes = (key, tab) => !reply.only[key] || isBookmarked(tab) === (reply.only[key] === 'bookmarked');
+  const whyAll = { bookmarked: 'Already bookmarked', notBookmarked: 'Not bookmarked yet' };
+  const pick = (key, extra) => (reply[key] === ALL ? tabs.map((t) => ({ tabId: t.tabId, reason: whyAll[reply.only[key]] || 'Matches your command', ...extra })) : reply[key])
+    .filter((x) => byId.has(x.tabId) && passes(key, byId.get(x.tabId)));
+
   const items = [
-    ...mapGroupResult(r.groups, byId),
-    ...mapStaleResult(r.close, byId, candidateIds),
-    ...mapImportantResult(r.important, byId),
+    ...mapGroupResult(reply.groups.map((g) => ({ ...g, tabIds: g.tabIds.filter((id) => byId.has(id) && passes('groups', byId.get(id))) })), byId),
+    ...mapStaleResult(pick('close', { suggestBookmark: false }), byId),
+    ...mapImportantResult(pick('important', { folderPath: [] }), byId),
   ];
-  // Same safety tail as buildPlan: dedupe + validate + whitelist + ignore-list.
-  return finalizePlan(items, settings);
+  // Listing changes nothing and stays on this device, so "all" also covers pinned and protected tabs.
+  const listed = reply.list === ALL ? allTabs : reply.list.map((id) => byId.get(id)).filter(Boolean);
+  const wantsList = reply.list === ALL || reply.list.length > 0;
+  return {
+    // Same safety tail as buildPlan: dedupe + validate + whitelist + ignore-list.
+    items: finalizePlan(items, settings),
+    matches: wantsList ? listed.filter((t) => passes('list', t)).map((t) => t.tabId) : null,
+  };
 }
 
 export async function hasAllUrls(chromeApi = chrome) {

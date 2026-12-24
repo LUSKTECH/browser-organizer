@@ -300,6 +300,8 @@ input[type="checkbox"] { accent-color: var(--accent); width: 15px; height: 15px;
 .subgroup > summary:hover { color: var(--text-muted); }
 .subgroup[open] > summary { margin-bottom: 6px; }
 ul { margin: 0; padding: 0; }
+/* Lists laid out as grids: without a track size the column grows to the longest title or URL. */
+.group ul, .tools ul, #undoList { grid-template-columns: minmax(0, 1fr); }
 
 .item {
   position: relative;
@@ -313,15 +315,17 @@ ul { margin: 0; padding: 0; }
 .item:hover { border-color: var(--border-strong); background: var(--surface-hover); }
 .item > label {
   display: grid;
-  grid-template-columns: auto 1fr;
+  grid-template-columns: auto minmax(0, 1fr);
   column-gap: 9px;
   row-gap: 1px;
   align-items: baseline;
   cursor: pointer;
 }
 .itemCheck { grid-row: 1 / span 2; align-self: center; }
-.itemAction { font-weight: 600; }
-.itemReason { color: var(--text-muted); font-size: 12px; }
+.itemText { display: grid; grid-template-columns: minmax(0, 1fr); row-gap: 1px; }
+.itemAction { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.itemReason { color: var(--text-muted); font-size: 12px; overflow-wrap: anywhere; }
+.itemReason.clamp { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 .moveLead { color: var(--text-faint); }
 .destChip {
   display: inline-block;
@@ -338,8 +342,8 @@ ul { margin: 0; padding: 0; }
   white-space: nowrap;
 }
 .destChip--new { border: 1px dashed color-mix(in srgb, var(--accent) 55%, transparent); }
+.item > label > .itemUrl { grid-column: 2 / -1; }
 .itemUrl {
-  grid-column: 2 / -1;
   color: var(--link);
   font-family: var(--mono);
   font-size: 11px;
@@ -398,32 +402,8 @@ input.groupName, .groupItem .groupName {
 input.groupName:hover { border-color: var(--border); }
 select.groupColor { flex: none; font-size: 11px; padding: 3px 6px; }
 .groupItem .itemReason { flex: none; }
-.memberList { list-style: none; margin: 0; padding: 2px 11px 8px 25px; display: grid; gap: 4px; }
-.memberList li { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--text-muted); }
-.memberList li span { flex: 1 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.tabFocusBtn {
-  flex: 1 1 auto;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  text-align: left;
-  background: transparent;
-  border: 1px solid transparent;
-  border-radius: var(--r-sm);
-  padding: 3px 6px;
-  font: inherit;
-  font-size: 12px;
-  color: var(--link);
-  cursor: pointer;
-  min-height: 26px;
-}
-.tabFocusBtn:hover {
-  text-decoration: underline;
-  background: var(--surface-hover);
-  border-color: var(--border);
-}
-.memberList li button { padding: 3px 8px; font-size: 11px; border-radius: var(--r-sm); min-height: 26px; }
-.memberList li select { padding: 3px 6px; font-size: 11px; min-height: 26px; }
+.group .memberList { padding: 2px 11px 10px; }
+select.itemMove { width: auto; max-width: 110px; min-height: 26px; padding: 3px 6px; font-size: 11px; }
 .applySection {
   margin: 0 11px 11px;
   color: var(--accent);
@@ -508,6 +488,10 @@ select.groupColor { flex: none; font-size: 11px; padding: 3px 6px; }
 .emptyPlanDesc { font-size: 12px; color: var(--text-muted); margin: 0; line-height: 1.4; }
 
 /* ---------- Open-tabs panel ---------- */
+.tabMatches { display: flex; align-items: center; gap: 8px; padding: 6px 9px; border-radius: var(--r-sm); background: var(--accent-soft); color: var(--accent-soft-text); font-size: 12px; }
+.tabMatches[hidden] { display: none; }
+.tabMatches span { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tabMatches button { flex: none; padding: 3px 8px; font-size: 11px; }
 .tabsToolbar { padding: 6px 12px 8px; display: grid; gap: 6px; }
 .tabsToolbar input[type="text"] { width: 100%; }
 .tabsActions { display: flex; align-items: center; gap: 6px; padding: 0; }
@@ -687,9 +671,8 @@ button.danger:hover {
 }
 
 /* ---------- Click-to-focus affordances ---------- */
-.focusable { cursor: pointer; color: var(--link); text-decoration: underline; text-decoration-style: dotted; text-underline-offset: 2px; }
-.focusable:hover { text-decoration-style: solid; }
-.itemFocus { padding: 3px 9px; font-size: 11px; }
+.itemFocus { padding: 4px 9px; min-height: 26px; font-size: 11px; }
+.item > .itemIgnore, .item > .itemFocus, .item > .itemMove { margin: 8px 6px 0 0; }
 
 /* ---------- Lower-assurance adapter note ---------- */
 .warnNote { margin: 4px 0 8px; padding: 7px 10px; border-radius: var(--r-sm); background: var(--warn-soft); color: var(--warn-soft-text); font-size: 12px; line-height: 1.4; }

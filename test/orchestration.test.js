@@ -107,9 +107,9 @@ test('runCommand applies whitelist + ignore-list via finalizePlan (safety contro
       { id: 2, url: 'https://other.com/y', windowId: 1, index: 1 },
     ]; } },
   };
-  const nativeClient = { request: async () => ({ close: [{ tabId: 1, reason: 'a' }, { tabId: 2, reason: 'b' }], groups: [], important: [] }) };
+  const nativeClient = { request: async () => ({ json: { close: [{ tabId: 1, reason: 'a' }, { tabId: 2, reason: 'b' }] } }) };
   const settings = { adapter: 'claude', decisions: {}, whitelist: ['github.com'], ignore: [] };
-  const items = await runCommand('close old tabs', { nativeClient, chromeApi, settings });
+  const { items } = await runCommand('close old tabs', { nativeClient, chromeApi, settings });
   const urls = items.filter((i) => i.action === 'closeTab').map((i) => i.data.url);
   assert.ok(!urls.some((u) => new URL(u).hostname === 'github.com'), 'whitelisted host dropped on command path');
   assert.ok(urls.some((u) => new URL(u).hostname === 'other.com'), 'non-whitelisted tab kept');
@@ -638,11 +638,15 @@ test('buildPlan never sends protected-domain tabs (or subdomains) to the group, 
   }
 });
 
+// The tab ids listed in a command prompt.
+const promptTabIds = (msg) => msg.payload.prompt.split('BEGIN TAB DATA\n')[1].split('\nEND TAB DATA')[0].split('\n').map((l) => Number(l.split('\t')[0]));
+
 test('runCommand never sends protected-domain tabs to the model', async () => {
   const requests = [];
-  const nativeClient = { request: async (msg) => { requests.push(msg); return { groups: [], close: [], important: [] }; } };
+  const nativeClient = { request: async (msg) => { requests.push(msg); return { json: {} }; } };
   await runCommand('tidy', { nativeClient, chromeApi: protectedTabsChrome(), settings: { adapter: 'claude', whitelist: ['github.com'] } });
-  assert.deepEqual(requests[0].payload.tabs.map((t) => t.tabId), [3]);
+  assert.deepEqual(promptTabIds(requests[0]), [3]);
+  assert.ok(!requests[0].payload.prompt.includes('secret'));
 });
 
 function bookmarkTreeChrome() {
@@ -741,7 +745,7 @@ test('runCommand leaves pinned tabs out of the prompt unless ignorePinnedTabs is
   };
   const ids = async (settings) => {
     let sent = null;
-    await runCommand('tidy', { nativeClient: { request: async (m) => { sent = m.payload.tabs.map((t) => t.tabId); return { groups: [], close: [], important: [] }; } }, chromeApi, settings });
+    await runCommand('tidy', { nativeClient: { request: async (m) => { sent = promptTabIds(m); return { json: {} }; } }, chromeApi, settings });
     return sent;
   };
   assert.deepEqual(await ids({ adapter: 'claude' }), [2]);
