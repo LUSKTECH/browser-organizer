@@ -78,7 +78,7 @@ export async function buildPlan(deps) {
   const onProgress = deps.onProgress || (() => {});
   const onWarning = deps.onWarning || (() => {});
   const shouldCancel = deps.shouldCancel || (() => false);
-  const PHASES = 7;
+  const PHASES = 8;
   let done = 0;
   let folders = []; // folder inventory captured by the organize phase, for finalize protection
   let rootIds, barId; // real root ids/bar id from the live tree (browser-specific)
@@ -113,6 +113,16 @@ export async function buildPlan(deps) {
   // so a normal tab that duplicates a pinned tab is still caught.
   if (f.dupeTabs && allTabs.length) {
     try { items.push(...findDuplicateTabs(allTabs, dupeOptions)); } catch (e) { console.warn('[organizer] duplicate-tabs phase failed:', e); onWarning('Finding duplicate tabs failed. See the service-worker console for details.'); }
+  }
+
+  // Only on request (the "Close bookmarked tabs" button): a full Analyze or a scheduled run never does this.
+  step('Finding bookmarked tabs');
+  if (shouldCancel()) return finalizePlan(items, settings, folders);
+  if (deps.features?.bookmarkedTabs && tabs.length) {
+    try {
+      const isBookmarked = bookmarkMatcher(await collectBookmarks(chromeApi), dupeOptions);
+      items.push(...mapStaleResult(tabs.filter(isBookmarked).map((t) => ({ tabId: t.tabId, reason: 'Already bookmarked' })), byId));
+    } catch (e) { console.warn('[organizer] bookmarked-tabs phase failed:', e); onWarning('Finding bookmarked tabs failed. See the service-worker console for details.'); }
   }
 
   step('Applying rules');

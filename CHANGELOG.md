@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- **Close bookmarked tabs button** ("Run one" row). Finds open tabs you have already bookmarked and suggests closing them, with the usual review and undo. It runs on your machine with no AI. Pinned tabs (while "Leave pinned tabs alone" is on) and protected domains are left out.
 - **Long titles and URLs stay inside the panel.** They are cut to the width of the list; hover to see the whole title or address.
 - **Tabs look the same everywhere in the suggestions.** Tabs inside a proposed group now show title, URL and "Go to tab" like the tabs proposed for closing.
 - **Commands can use your bookmarks and list tabs.** "List open tabs that already have a bookmark" now works, as does "close the tabs I already bookmarked". The AI only decides which check to run; your bookmarks are compared on your machine and never sent for a command. Commands that ask to list or find tabs show the result under Open tabs, ready to close or snooze. No helper update needed.

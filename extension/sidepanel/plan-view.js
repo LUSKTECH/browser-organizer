@@ -322,7 +322,7 @@ async function ignoreItem(item) {
   setStatus('Won’t suggest that again.');
 }
 
-async function startScan(features, label = 'Analyzing… (running your local AI CLI)') {
+async function startScan(features, label = 'Analyzing… (running your local AI CLI)', emptyText = 'Nothing to do — your browser looks tidy.') {
   ensureScanPort();
   $('cancelRun').hidden = false;
   startScanClock(label);
@@ -343,7 +343,10 @@ async function startScan(features, label = 'Analyzing… (running your local AI 
   // Surface actionable warnings (e.g. an out-of-date helper) instead of the
   // misleading "looks tidy" when a phase couldn't run.
   if (res.warnings && res.warnings.length) { flashStatus(res.warnings[0]); return; }
-  setStatus(plan.length ? `${plan.length} suggestions.` : 'Nothing to do — your browser looks tidy.');
+  if (res.cancelled) { setStatus('Cancelled.'); return; }
+  // Auto mode has already applied the tab actions, so an empty list doesn't mean nothing was found.
+  const autoApplied = !plan.length && (res.items || []).length;
+  setStatus(plan.length ? `${plan.length} suggestions.` : autoApplied ? `Auto mode handled ${autoApplied} suggestion${autoApplied === 1 ? '' : 's'}. See Undo history.` : emptyText);
 }
 
 // Confirms a large destructive batch via a modal before applying. Resolves true
@@ -399,13 +402,16 @@ async function applyItems(itemIds) {
 }
 
 // Per-action run buttons: run just one feature without touching settings.
-const ALL_FEATURES = ['groupTabs', 'staleTabs', 'importantBookmarks', 'cleanBookmarks', 'organizeBookmarks', 'dupeTabs', 'dupeBookmarks', 'applyRules'];
+const ALL_FEATURES = ['groupTabs', 'staleTabs', 'importantBookmarks', 'cleanBookmarks', 'organizeBookmarks', 'dupeTabs', 'dupeBookmarks', 'applyRules', 'bookmarkedTabs'];
 
 // Rules only: the user's own grouping rules, deterministic, so it needs no AI backend.
 const RULES_ONLY = Object.fromEntries(ALL_FEATURES.map((f) => [f, f === 'applyRules']));
 
 // Duplicate open tabs and duplicate bookmarks only: deterministic, so it needs no AI backend.
 const DUPLICATES_ONLY = Object.fromEntries(ALL_FEATURES.map((f) => [f, f === 'dupeTabs' || f === 'dupeBookmarks']));
+
+// Open tabs that are already bookmarked: compared locally, so it needs no AI backend.
+const BOOKMARKED_ONLY = Object.fromEntries(ALL_FEATURES.map((f) => [f, f === 'bookmarkedTabs']));
 
 // Wire every control that reads or mutates the plan, load the panel-local
 // group-by-status pref, then paint the stored plan. Called once from the bootstrap.
@@ -417,6 +423,7 @@ export async function initPlanView() {
     startScan(RULES_ONLY, 'Applying your rules…');
   });
   $('removeDupes').addEventListener('click', () => startScan(DUPLICATES_ONLY, 'Looking for duplicates…'));
+  $('closeBookmarked').addEventListener('click', () => startScan(BOOKMARKED_ONLY, 'Looking for bookmarked tabs…', 'None of your open tabs are bookmarked.'));
   for (const btn of $('runOne').querySelectorAll('button[data-feature]')) {
     btn.addEventListener('click', () => {
       const only = btn.dataset.feature;
