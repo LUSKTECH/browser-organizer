@@ -274,7 +274,7 @@ export function finalizePlan(items, settings, folders = [], rootIds = ROOT_IDS, 
 
 // Runs a free-text natural-language instruction over the current tab set. Returns
 // { items, matches }: `items` are suggestions in the same shape as buildPlan (so they go through
-// the same review/apply/undo path); `matches` is the ids of tabs the user asked to see, or null
+// the same review/apply/undo path); `matches` is the tabs ({ tabId, url }) the user asked to see, or null
 // when the command wasn't a "list" one.
 export async function runCommand(instruction, deps) {
   const { nativeClient, chromeApi = chrome, now = Date.now(), windowId = null, settings = {} } = deps;
@@ -311,13 +311,13 @@ export async function runCommand(instruction, deps) {
     ...mapImportantResult(pick('important', { folderPath: [] }), byId),
   ];
   // Listing changes nothing and stays on this device, so "all" also covers pinned and protected tabs.
-  const listed = reply.list === ALL ? allTabs : reply.list.map((id) => byId.get(id)).filter(Boolean);
-  const wantsList = reply.list === ALL || reply.list.length > 0;
-  return {
-    // Same safety tail as buildPlan: dedupe + validate + whitelist + ignore-list.
-    items: finalizePlan(items, settings),
-    matches: wantsList ? listed.filter((t) => passes('list', t)).map((t) => t.tabId) : null,
-  };
+  const listed = reply.list === ALL ? allTabs : (reply.list || []).map((id) => byId.get(id)).filter(Boolean);
+  const found = listed.filter((t) => passes('list', t)).map((t) => ({ tabId: t.tabId, url: t.url }));
+  // Same safety tail as buildPlan: dedupe + validate + whitelist + ignore-list.
+  const finalItems = finalizePlan(items, settings);
+  // An empty list next to suggestions is just the model filling in every key.
+  const isList = reply.list !== null && (found.length > 0 || finalItems.length === 0);
+  return { items: finalItems, matches: isList ? found : null };
 }
 
 export async function hasAllUrls(chromeApi = chrome) {

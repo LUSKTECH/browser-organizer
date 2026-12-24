@@ -43,7 +43,7 @@ export function normalizeCommandReply(reply) {
     if (want === 'bookmarked' || want === 'notBookmarked') only[key] = want;
   }
   return {
-    list: reply.list === ALL ? ALL : ids(reply.list),
+    list: reply.list === ALL ? ALL : (Array.isArray(reply.list) ? ids(reply.list) : null), // null: not a "list" reply
     close: entries(reply.close, (x) => ({ suggestBookmark: !!x.suggestBookmark })),
     groups: (Array.isArray(reply.groups) ? reply.groups : []).filter(isObject).map((g) => ({
       name: String(g.name ?? 'Group').slice(0, 40),

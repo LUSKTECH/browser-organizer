@@ -14,7 +14,12 @@ function setup(json, { tabs, bookmarks = [], settings = {} }) {
     bookmarks: { async getTree() { bookmarkReads++; return [{ id: '0', children: bookmarks.map((url, i) => ({ id: `b${i}`, parentId: '0', title: 'Private bookmark title', url })) }]; } },
   };
   const nativeClient = { request: async (m) => { sent.push(m); return { raw: '', json }; } };
-  return { run: () => runCommand('do it', { chromeApi, nativeClient, settings: { adapter: 'claude', ...settings } }), sent, reads: () => bookmarkReads };
+  const run = async () => {
+    const { items, matches } = await runCommand('do it', { chromeApi, nativeClient, settings: { adapter: 'claude', ...settings } });
+    for (const m of matches || []) assert.equal(m.url, tabs.find((t) => t.id === m.tabId).url);
+    return { items, matches: matches && matches.map((m) => m.tabId) };
+  };
+  return { run, sent, reads: () => bookmarkReads };
 }
 
 const TABS = [tab(1, 'https://a.com/x?utm_source=n'), tab(2, 'https://b.com/'), tab(3, 'https://c.com/p')];
@@ -57,6 +62,12 @@ test('bookmarks are not even read unless the command needs them; no match is an 
   assert.deepEqual((await s.run()).matches, [2]);
   assert.equal(s.reads(), 0);
   assert.deepEqual((await setup({ list: 'all', only: { list: 'bookmarked' } }, { tabs: TABS }).run()).matches, []);
+});
+
+test('an explicit empty list is a list result, unless the reply also has suggestions', async () => {
+  assert.deepEqual(await setup({ list: [] }, { tabs: TABS }).run(), { items: [], matches: [] });
+  assert.equal((await setup({ list: [], close: [{ tabId: 1 }] }, { tabs: TABS }).run()).matches, null);
+  assert.equal((await setup({}, { tabs: TABS }).run()).matches, null);
 });
 
 test('an unreadable reply is an error, and malformed parts are dropped', async () => {

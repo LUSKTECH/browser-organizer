@@ -10,10 +10,12 @@ import { showUndoToast } from './undo.js';
 let openTabs = [];
 let tabSelection = new Set();
 let lockPinned = true; // mirrors the "Leave pinned tabs alone" setting (refreshed each time the list loads)
-let matches = null; // { ids: Set, query } while the list shows a command's results
+let matches = null; // { urls: Map(tabId -> url), query } while the list shows a command's results
+// A tab that has since moved to another page is no longer the one that matched.
+const isMatch = (t) => !matches || matches.urls.get(t.id) === t.url;
 const isLocked = (t) => lockPinned && t.pinned;
 
-const shownTabs = () => filterTabs(matches ? openTabs.filter((t) => matches.ids.has(t.id)) : openTabs, $('tabFilter').value);
+const shownTabs = () => filterTabs(openTabs.filter(isMatch), $('tabFilter').value);
 
 function drawTabs() {
   const shown = shownTabs();
@@ -49,6 +51,7 @@ function drawTabs() {
   $('tabCount').textContent = `${shown.length} of ${openTabs.length} tabs`;
 }
 
+// Resolves true once the list on screen is current, false if it couldn't be refreshed.
 async function renderTabs() {
   let res;
   try {
@@ -56,37 +59,46 @@ async function renderTabs() {
   } catch (err) {
     // Don't blank the list on a dropped/failed reply (SW asleep) — surface it and keep what's shown.
     setStatus(`Error: ${err.message}`);
-    return;
+    return false;
   }
   openTabs = res.tabs || [];
   lockPinned = (await getSettings()).ignorePinnedTabs !== false;
-  tabSelection = new Set([...tabSelection].filter((id) => openTabs.some((t) => t.id === id && !isLocked(t))));
+  tabSelection = new Set([...tabSelection].filter((id) => openTabs.some((t) => t.id === id && !isLocked(t) && isMatch(t))));
   drawTabs();
+  return true;
 }
 
 // Shows the tabs a "list" command found, ready to tick, close or snooze.
-export async function showTabMatches(ids, query) {
-  if (!ids.length) { setStatus('No open tabs match.'); return; }
-  matches = { ids: new Set(ids), query };
+export async function showTabMatches(tabs, query) {
+  matches = { urls: new Map(tabs.map((t) => [t.tabId, t.url])), query };
   tabSelection = new Set(); // so "Close selected" can only touch what is on screen
   $('tabFilter').value = '';
-  await renderTabs();
-  $('tabsPanel').open = true;
-  $('tabsPanel').scrollIntoView({ block: 'start' });
-  setStatus(`${ids.length} matching tab${ids.length === 1 ? '' : 's'}, listed under Open tabs.`);
+  drawTabs(); // drop the previous rows now, not after the refresh
+  if (!await renderTabs()) return false;
+  const n = shownTabs().length;
+  if (n) {
+    $('tabsPanel').open = true;
+    $('tabsPanel').scrollIntoView({ block: 'start' });
+  }
+  setStatus(n ? `${n} matching tab${n === 1 ? '' : 's'}, listed under Open tabs.` : 'No open tabs match.');
+  return true;
 }
 
-// Results of a command typed in the address bar arrive through session storage.
-async function takeStoredMatches() {
-  const { tabMatches } = await chrome.storage.session.get('tabMatches');
-  if (!tabMatches) return;
-  await chrome.storage.session.remove('tabMatches');
-  await showTabMatches(tabMatches.ids, tabMatches.query);
+// Results of a command typed in the address bar arrive through session storage, one slot per window.
+async function receiveStoredMatches() {
+  const key = `tabMatches:${(await chrome.windows.getCurrent()).id}`;
+  const show = async (stored) => {
+    if (!stored || !await showTabMatches(stored.tabs, stored.query)) return; // left in place, so reopening the panel retries
+    const now = (await chrome.storage.session.get(key))[key];
+    if (now?.at === stored.at) await chrome.storage.session.remove(key);
+  };
+  chrome.storage.onChanged.addListener((changes, area) => { if (area === 'session') show(changes[key]?.newValue); });
+  await show((await chrome.storage.session.get(key))[key]);
 }
 
 export function initTabsView() {
-  takeStoredMatches();
-  chrome.storage.onChanged.addListener((changes, area) => { if (area === 'session' && changes.tabMatches?.newValue) takeStoredMatches(); });
+  // The Settings page is this same document in a tab; the results belong to the side panel.
+  if (window.location.hash !== '#settings') receiveStoredMatches().catch((err) => console.warn('[organizer] command results:', err));
   $('showAllTabs').addEventListener('click', () => { matches = null; tabSelection = new Set(); drawTabs(); $('tabFilter').focus(); });
   $('tabsPanel').addEventListener('toggle', () => { if ($('tabsPanel').open) renderTabs(); });
   $('tabFilter').addEventListener('input', drawTabs);

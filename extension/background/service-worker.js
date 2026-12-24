@@ -137,8 +137,8 @@ chrome.omnibox.onInputEntered.addListener(async (text) => {
   try {
     const res = await runCommand(instruction, { nativeClient: client, windowId: win.id, settings });
     await saveCommandPlan(res);
-    // The panel may not be open yet, so leave the matches where it picks them up (tabs-view.js).
-    if (res.matches) await chrome.storage.session.set({ tabMatches: { ids: res.matches, query: instruction } });
+    // The panel may not be open yet, so leave the matches where this window's panel picks them up (tabs-view.js).
+    if (res.matches) await chrome.storage.session.set({ [`tabMatches:${win.id}`]: { tabs: res.matches, query: instruction, at: Date.now() } });
     await chrome.sidePanel.open({ windowId: win.id });
   } finally {
     client.disconnect();
