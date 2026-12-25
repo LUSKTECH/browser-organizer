@@ -11,6 +11,7 @@ import { withLock } from './mutex.js';
 import { planRuleGroups, firstMatch } from './rules.js';
 import { getRules } from './storage.js';
 import { aiFailureHint, aiFailureText } from './ai-errors.js';
+import { ALL, bookmarkMatcher, buildCommandPrompt, normalizeCommandReply } from './command.js';
 import { applyWhitelist, applyFolderProtection, isProtectedHost, folderGuard } from './protections.js';
 
 // High-impact/destructive actions are never auto-applied — they always wait for
@@ -77,7 +78,7 @@ export async function buildPlan(deps) {
   const onProgress = deps.onProgress || (() => {});
   const onWarning = deps.onWarning || (() => {});
   const shouldCancel = deps.shouldCancel || (() => false);
-  const PHASES = 7;
+  const PHASES = 8;
   let done = 0;
   let folders = []; // folder inventory captured by the organize phase, for finalize protection
   let rootIds, barId; // real root ids/bar id from the live tree (browser-specific)
@@ -112,6 +113,16 @@ export async function buildPlan(deps) {
   // so a normal tab that duplicates a pinned tab is still caught.
   if (f.dupeTabs && allTabs.length) {
     try { items.push(...findDuplicateTabs(allTabs, dupeOptions)); } catch (e) { console.warn('[organizer] duplicate-tabs phase failed:', e); onWarning('Finding duplicate tabs failed. See the service-worker console for details.'); }
+  }
+
+  // Only on request (the "Close bookmarked tabs" button): a full Analyze or a scheduled run never does this.
+  step('Finding bookmarked tabs');
+  if (shouldCancel()) return finalizePlan(items, settings, folders);
+  if (deps.features?.bookmarkedTabs && tabs.length) {
+    try {
+      const isBookmarked = bookmarkMatcher(await collectBookmarks(chromeApi), dupeOptions);
+      items.push(...mapStaleResult(tabs.filter(isBookmarked).map((t) => ({ tabId: t.tabId, reason: 'Already bookmarked' })), byId));
+    } catch (e) { console.warn('[organizer] bookmarked-tabs phase failed:', e); onWarning('Finding bookmarked tabs failed. See the service-worker console for details.'); }
   }
 
   step('Applying rules');
@@ -271,34 +282,52 @@ export function finalizePlan(items, settings, folders = [], rootIds = ROOT_IDS, 
   return applyIgnoreList(cleaned, s.ignore || []);
 }
 
-// Runs a free-text natural-language instruction over the current tab set and
-// maps the model's response into the same PlanItem shape as buildPlan, so it
-// goes through the exact same review/apply/undo path.
+// Runs a free-text natural-language instruction over the current tab set. Returns
+// { items, matches }: `items` are suggestions in the same shape as buildPlan (so they go through
+// the same review/apply/undo path); `matches` is the tabs ({ tabId, url }) the user asked to see, or null
+// when the command wasn't a "list" one.
 export async function runCommand(instruction, deps) {
   const { nativeClient, chromeApi = chrome, now = Date.now(), windowId = null, settings = {} } = deps;
   const adapter = settings.adapter || 'claude';
   const activity = (await chromeApi.storage.local.get('tabActivity')).tabActivity || {};
-  const tabs = (await collectTabs(chromeApi, activity, now, windowId))
+  const allTabs = await collectTabs(chromeApi, activity, now, windowId);
+  const tabs = allTabs
     .filter((t) => settings.ignorePinnedTabs === false || !t.pinned)
     .filter((t) => !isProtectedHost(t.url, settings.whitelist || []));
   const byId = indexById(tabs);
-  const candidateIds = new Set(tabs.map((t) => t.tabId));
   const rules = decisionRules(settings.decisions || {}, settings.whitelist || []).keep.join('; ');
-  let r;
+  let reply;
   try {
-    r = await nativeClient.request({ type: 'command', adapter, payload: { instruction, tabs: projectTabsForHost(tabs), rules } });
+    const r = await nativeClient.request({ type: 'prompt', adapter, payload: { prompt: buildCommandPrompt(instruction, projectTabsForHost(tabs), rules), parse: true } });
+    reply = normalizeCommandReply(r && r.json);
   } catch (e) {
     console.warn('[organizer] command failed:', e);
     const hint = aiFailureHint(e, adapter);
     throw hint ? new Error(hint, { cause: e }) : e;
   }
+
+  // Bookmarks are matched here, never sent: the model only says which side of the check it wants.
+  const isBookmarked = Object.keys(reply.only).length
+    ? bookmarkMatcher(await collectBookmarks(chromeApi), { loose: settings.dupeIgnoreTrackingParams !== false })
+    : null;
+  const passes = (key, tab) => !reply.only[key] || isBookmarked(tab) === (reply.only[key] === 'bookmarked');
+  const whyAll = { bookmarked: 'Already bookmarked', notBookmarked: 'Not bookmarked yet' };
+  const pick = (key, extra) => (reply[key] === ALL ? tabs.map((t) => ({ tabId: t.tabId, reason: whyAll[reply.only[key]] || 'Matches your command', ...extra })) : reply[key])
+    .filter((x) => byId.has(x.tabId) && passes(key, byId.get(x.tabId)));
+
   const items = [
-    ...mapGroupResult(r.groups, byId),
-    ...mapStaleResult(r.close, byId, candidateIds),
-    ...mapImportantResult(r.important, byId),
+    ...mapGroupResult(reply.groups.map((g) => ({ ...g, tabIds: g.tabIds.filter((id) => byId.has(id) && passes('groups', byId.get(id))) })), byId),
+    ...mapStaleResult(pick('close', { suggestBookmark: false }), byId),
+    ...mapImportantResult(pick('important', { folderPath: [] }), byId),
   ];
+  // Listing changes nothing and stays on this device, so "all" also covers pinned and protected tabs.
+  const listed = reply.list === ALL ? allTabs : (reply.list || []).map((id) => byId.get(id)).filter(Boolean);
+  const found = listed.filter((t) => passes('list', t)).map((t) => ({ tabId: t.tabId, url: t.url }));
   // Same safety tail as buildPlan: dedupe + validate + whitelist + ignore-list.
-  return finalizePlan(items, settings);
+  const finalItems = finalizePlan(items, settings);
+  // An empty list next to suggestions is just the model filling in every key.
+  const isList = reply.list !== null && (found.length > 0 || finalItems.length === 0);
+  return { items: finalItems, matches: isList ? found : null };
 }
 
 export async function hasAllUrls(chromeApi = chrome) {

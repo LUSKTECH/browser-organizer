@@ -21,6 +21,7 @@ export async function renderSessions() {
     const li = document.createElement('li');
     const label = document.createElement('span');
     label.textContent = `${s.name} (${s.tabs.length} tabs)`;
+    label.title = s.name;
     const restoreBtn = document.createElement('button');
     restoreBtn.type = 'button';
     restoreBtn.textContent = 'Restore';

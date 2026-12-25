@@ -122,6 +122,12 @@ chrome.commands.onCommand.addListener(async (command) => {
   if (command === 'snooze-tab') await notify((await snoozeActiveTab()).message);
 });
 
+// A command that only lists tabs leaves the suggestions already on screen alone.
+async function saveCommandPlan({ items, matches }) {
+  if (matches && !items.length) return;
+  await withLock('currentPlan', () => chrome.storage.local.set({ currentPlan: items }));
+}
+
 chrome.omnibox.onInputEntered.addListener(async (text) => {
   const { instruction } = parseOmnibox(text);
   if (!instruction) return;
@@ -129,8 +135,10 @@ chrome.omnibox.onInputEntered.addListener(async (text) => {
   const win = await chrome.windows.getLastFocused();
   const client = await makeClient(settings);
   try {
-    const items = await runCommand(instruction, { nativeClient: client, windowId: win.id, settings });
-    await withLock('currentPlan', () => chrome.storage.local.set({ currentPlan: items }));
+    const res = await runCommand(instruction, { nativeClient: client, windowId: win.id, settings });
+    await saveCommandPlan(res);
+    // The panel may not be open yet, so leave the matches where this window's panel picks them up (tabs-view.js).
+    if (res.matches) await chrome.storage.session.set({ [`tabMatches:${win.id}`]: { tabs: res.matches, query: instruction, at: Date.now() } });
     await chrome.sidePanel.open({ windowId: win.id });
   } finally {
     client.disconnect();
@@ -557,9 +565,9 @@ async function handleCommand(m) {
   const settings = await getSettings();
   const nativeClient = await makeClient(settings);
   try {
-    const items = await runCommand(m.instruction, { nativeClient, windowId: m.windowId ?? null, settings });
-    await withLock('currentPlan', () => chrome.storage.local.set({ currentPlan: items }));
-    return { ok: true, items };
+    const res = await runCommand(m.instruction, { nativeClient, windowId: m.windowId ?? null, settings });
+    await saveCommandPlan(res);
+    return { ok: true, ...res };
   } finally {
     nativeClient.disconnect();
   }

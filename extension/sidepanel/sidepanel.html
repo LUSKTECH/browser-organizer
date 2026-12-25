@@ -57,6 +57,7 @@
         <button type="button" data-feature="organizeBookmarks" data-i18n="featOrganizeBookmarks">Sort bookmarks</button>
         <button type="button" id="applyRulesBtn" title="Group open tabs using your own rules. Local only, no AI needed.">Apply rules</button>
         <button type="button" id="removeDupes" title="Find duplicate open tabs and duplicate bookmarks. Local only, no AI needed.">Remove duplicates</button>
+        <button type="button" id="closeBookmarked" title="Find open tabs you have already bookmarked, so you can close them. Local only, no AI needed.">Close bookmarked tabs</button>
       </div>
     </div>
 
@@ -121,7 +122,7 @@
       <details class="tool" id="commandPanel">
         <summary data-i18n="commandLabel">Type a command</summary>
         <form id="commandForm" class="commandForm">
-          <input type="text" id="commandInput" aria-label="Natural-language command" placeholder="e.g. close everything about travel" />
+          <input type="text" id="commandInput" aria-label="Natural-language command" placeholder="e.g. list tabs I already bookmarked" />
           <button type="submit" data-i18n="runCommand">Run command</button>
         </form>
         <p class="hint"><kbd>Ctrl+Shift+O</kbd> to analyze · type <kbd>org &lt;instruction&gt;</kbd> in the address bar.</p>
@@ -130,6 +131,10 @@
       <details id="tabsPanel">
         <summary data-i18n="openTabs">Open tabs</summary>
         <div class="tabsToolbar">
+          <div id="tabMatches" class="tabMatches" hidden>
+            <span id="tabMatchesText"></span>
+            <button type="button" id="showAllTabs">Show all tabs</button>
+          </div>
           <input type="text" id="tabFilter" aria-label="Filter open tabs by title, URL, or domain" placeholder="Filter by title, URL, or domain" />
           <div class="tabsActions">
             <button type="button" id="selectAllTabs">Select all</button>

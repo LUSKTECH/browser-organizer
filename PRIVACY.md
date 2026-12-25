@@ -13,7 +13,8 @@ extension operator receives none of this data and operates no server that stores
   bookmarked URLs, and HTTP status of bookmarked URLs (for dead-link checks).
 - **What is sent to the AI provider:** open tab titles and URLs are sent to your selected
   backend to compute groupings, stale-tab suggestions, bookmark recommendations, and typed
-  commands; for a typed command, the text you type is sent as well. If you turn on "Sort
+  commands; for a typed command, the text you type is sent as well. When a command asks about
+  bookmarked tabs, your bookmarks are compared on your machine and not sent. If you turn on "Sort
   bookmarks" (off by default), the title, URL, folder path and browser-assigned ID of each
   bookmark being sorted are also sent, along with your folder names and their IDs (the IDs
   let the extension map suggestions back to your bookmarks). When you reject the same
