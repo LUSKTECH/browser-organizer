@@ -28,7 +28,8 @@ history never leaves your machine. Nothing is ever sent to our servers (we opera
 ## Permission justifications
 - **tabs**: Read tab titles and URLs to suggest groupings and identify forgotten tabs.
 - **tabGroups**: Create and label tab groups when organizing open tabs in place.
-- **bookmarks**: Read your bookmarks to find duplicates/stale entries and create new ones.
+- **bookmarks**: Read your bookmarks to find duplicates/stale entries, spot open tabs you have
+  already bookmarked, and create new ones.
 - **history**: Check when a bookmarked page was last visited, to identify stale bookmarks.
 - **storage**: Save your settings (synced via Chrome's own account sync when the user has
   Chrome Sync turned on and hasn't excluded Extensions from what syncs; otherwise local-only),
@@ -126,6 +127,9 @@ Tab titles and URLs go only to the AI backend the user chose; nothing is sent to
 ```
 
 ## Version history
+- **0.4.0** (2026-12-24): A Close bookmarked tabs button (local, no AI), commands that can list tabs and
+  check them against your bookmarks (compared on your device, not sent), long titles and URLs
+  kept inside the panel, and one row layout for all tab suggestions. No new permissions.
 - **0.3.1** (2026-12-23): Plain messages when an AI request fails (timeout, usage limit, sign-in,
   too many tabs), and low reasoning effort for the Antigravity CLI so grouping tabs no longer
   times out (needs the 0.3.1 helper). Side panel layout fixes. No new permissions.

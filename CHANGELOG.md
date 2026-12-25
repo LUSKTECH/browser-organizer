@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.4.0 — 2026-12-24
+**Bookmark-aware commands, a Close bookmarked tabs button and tidier tab lists.** The helper is unchanged since 0.3.1, so there is no need to update it.
+
 - **Close bookmarked tabs button** ("Run one" row). Finds open tabs you have already bookmarked and suggests closing them, with the usual review and undo. It runs on your machine with no AI. Pinned tabs (while "Leave pinned tabs alone" is on) and protected domains are left out.
 - **Long titles and URLs stay inside the panel.** They are cut to the width of the list; hover to see the whole title or address.
 - **Tabs look the same everywhere in the suggestions.** Tabs inside a proposed group now show title, URL and "Go to tab" like the tabs proposed for closing.
